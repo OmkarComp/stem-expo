@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>You just scanned a stranger’s QR code</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* VOICE: friendly gotcha, then a calm lesson
+   IDEA: a security report printed about YOUR phone
+   PICTURE: the live device readout itself
+   COLOUR/TYPE: deep navy, mint for facts, amber for warnings; Space Grotesk + Inter
+   LAYOUT: one column, phone first */
+:root{--bg:#0E1A2B;--card:#16263C;--line:#2A4363;--ink:#EEF3F8;--soft:#B8C7D9;--mint:#3DDC97;--amber:#F2B134}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,Arial,sans-serif;overflow-x:clip}
+main{max-width:640px;margin:0 auto;padding:28px 18px 48px}
+h1,h2{font-family:'Space Grotesk',Arial,sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,9vw,48px)}
+h2{font-size:24px;margin:36px 0 14px}
+.hook{color:var(--amber);font-weight:600;margin:0 0 10px}
+.lead{color:var(--soft);font-size:17px;margin:14px 0 0}
+.timer{display:inline-block;margin-top:18px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;color:var(--soft);font-size:14px}
+.timer b{color:var(--mint);font-variant-numeric:tabular-nums}
+.grid{display:grid;gap:10px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;animation:in .45s ease-out both}
+.item .k{font-size:13px;color:var(--soft)}
+.item .v{font-family:'Space Grotesk',Arial,sans-serif;font-size:21px;font-weight:700;color:var(--mint);overflow-wrap:anywhere;margin:2px 0 6px}
+.item .w{font-size:14px;color:var(--ink);opacity:.85}
+.item .w::before{content:"Why an attacker cares: ";color:var(--amber);font-weight:600}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.item{animation:none}}
+.could{background:#2B2414;border:1px solid #6B5218;border-radius:16px;padding:16px 18px}
+.could ul,.habits ol{margin:0;padding-left:20px}
+.could li,.habits li{margin:6px 0}
+.habits{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.safe{margin-top:28px;padding:16px 18px;border-radius:16px;border:1px dashed var(--mint);color:var(--soft);font-size:15px}
+.btn{display:block;text-align:center;margin-top:16px;padding:14px;border-radius:14px;background:var(--mint);color:var(--bg);font-weight:600;text-decoration:none;min-height:44px}
+.foot{margin-top:28px;color:var(--soft);font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<p class="hook">Gotcha.</p>
+<h1>You just scanned a QR code from a stranger.</h1>
+<p class="lead">You couldn’t see where it led before you opened it. In under a second, this page learned all of this about your phone, without asking.</p>
+<p class="timer">You’ve been on this page for <b id="secs">0</b> seconds</p>
+
+<h2>What your click told me</h2>
+<div class="grid" id="facts"></div>
+
+<h2>What a real attacker’s page could do next</h2>
+<div class="could">
+<ul>
+<li>Show a fake login page that copies your bank, college portal or Instagram</li>
+<li>Ask you to “update” an app, which is really malware</li>
+<li>Start a UPI payment or a subscription you didn’t mean to approve</li>
+<li>Record your IP address, which reveals your approximate city</li>
+</ul>
+</div>
+
+<h2>Three habits from today</h2>
+<div class="habits">
+<ol>
+<li>Read the link your camera shows <b>before</b> you tap it.</li>
+<li>Never type a password or OTP on a page you reached by QR code.</li>
+<li>Free + urgent + from a stranger = stop and check.</li>
+</ol>
+</div>
+
+<div class="safe">
+<b style="color:var(--ink)">This page is harmless.</b> <span id="privacy">Everything above was worked out on your own phone and shown only to you. Nothing was saved or sent anywhere.</span>
+<a class="btn" id="slides" href="#" hidden>Get the real session slides</a>
+</div>
+
+<p class="foot" id="foot"></p>
+</main>
+
+<script>
+{
+// ===== Edit these lines before the session =====
+const SLIDES_URL = "";   // e.g. "https://your-link-to-the-slides"
+const COLLECT_URL = "https://script.google.com/macros/s/AKfycbzL7Jjl2xl8b3qwUYLBKYgTeMdmLxT5MiuJQDwGDj_uVbwMtZd0SaZrftPnNUb37fwDug/exec";  // your Apps Script web app URL (ends in /exec). Leave empty to store nothing.
+const EVENT = "Breaking Into Cybersecurity · Global STEM Education Expo";
+// ===================================================
+
+const facts = [];
+const add = (k, v, w) => { if (v !== undefined && v !== null && v !== "") facts.push({k, v: String(v), w}); };
+const ua = navigator.userAgent || "";
+
+function osName(){
+  let m;
+  if ((m = ua.match(/iPhone OS (\d+)[_.](\d+)/))) return "iPhone · iOS " + m[1] + "." + m[2];
+  if ((m = ua.match(/iPad.*OS (\d+)[_.](\d+)/))) return "iPad · iPadOS " + m[1] + "." + m[2];
+  if ((m = ua.match(/Android (\d+(\.\d+)?)/))) return "Android " + m[1];
+  if (/Windows/.test(ua)) return "Windows";
+  if (/Mac OS X/.test(ua)) return "macOS";
+  if (/Linux/.test(ua)) return "Linux";
+  return "Unknown";
+}
+function browserName(){
+  if (/Instagram/.test(ua)) return "Instagram’s in-app browser";
+  if (/FBAN|FBAV/.test(ua)) return "Facebook’s in-app browser";
+  if (/WhatsApp/.test(ua)) return "WhatsApp’s in-app browser";
+  if (/SamsungBrowser/.test(ua)) return "Samsung Internet";
+  if (/EdgA?\//.test(ua)) return "Microsoft Edge";
+  if (/OPR\//.test(ua)) return "Opera";
+  if (/Firefox|FxiOS/.test(ua)) return "Firefox";
+  if (/CriOS/.test(ua)) return "Chrome on iPhone";
+  if (/GSA\//.test(ua)) return "Google app";
+  if (/Chrome\//.test(ua)) return "Chrome " + (ua.match(/Chrome\/(\d+)/)||[])[1];
+  if (/Safari\//.test(ua)) return "Safari";
+  return "Unknown";
+}
+
+add("Phone and software", osName(), "They can pick a fake “update” or an exploit made for exactly your phone.");
+add("Browser", browserName(), "A fake login page can be styled to match the browser you’re in.");
+
+const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const now = new Date();
+add("Time zone and your local time", tz + " · " + now.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}), "Scams are timed for when you’re tired or rushing.");
+add("Languages", (navigator.languages || [navigator.language]).slice(0,3).join(", "), "The scam can be written in your language, which makes it feel trustworthy.");
+add("Screen", screen.width + " × " + screen.height + " at " + (window.devicePixelRatio||1) + "× pixel density", "A fake page can be made to look pixel-perfect on your screen.");
+add("Dark mode", matchMedia("(prefers-color-scheme: dark)").matches ? "On" : "Off", "Small details like this make a fake page feel like the real app.");
+if (navigator.hardwareConcurrency) add("Processor cores", navigator.hardwareConcurrency, "Hints whether your phone is new or old, and how up to date it may be.");
+if (navigator.deviceMemory) add("Memory (approx.)", navigator.deviceMemory + " GB RAM", "Together with other details, this helps tell your phone apart from others.");
+const c = navigator.connection;
+if (c && c.effectiveType) add("Connection", (c.type ? c.type + ", " : "") + c.effectiveType.toUpperCase() + (c.saveData ? ", data saver on" : ""), "Reveals whether you’re on Wi-Fi someone else might control, or on mobile data.");
+add("Touch screen", (navigator.maxTouchPoints||0) > 0 ? "Yes, up to " + navigator.maxTouchPoints + " fingers" : "No", "Confirms you’re on a phone, where links are harder to inspect.");
+add("Came from", document.referrer ? new URL(document.referrer).hostname : "A QR code or a typed link", "Shows which trick brought you here, so the attacker can repeat what works.");
+
+function render(){
+  const box = document.getElementById("facts");
+  box.textContent = "";
+  facts.forEach((f, i) => {
+    const d = document.createElement("div"); d.className = "item"; d.style.animationDelay = (i*60) + "ms";
+    const k = document.createElement("div"); k.className = "k"; k.textContent = f.k;
+    const v = document.createElement("div"); v.className = "v"; v.textContent = f.v;
+    const w = document.createElement("div"); w.className = "w"; w.textContent = f.w;
+    d.append(k, v, w); box.append(d);
+  });
+}
+render();
+
+const extras = [];
+if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+  extras.push(navigator.userAgentData.getHighEntropyValues(["model","platformVersion"]).then(h => {
+    if (h.platformVersion && /Android/.test(ua)) facts[0].v = "Android " + h.platformVersion.split(".")[0];
+    if (h.model) facts.splice(1, 0, {k:"Exact phone model", v:h.model, w:"This is the model code your phone reports. It tells them precisely which device to target."});
+  }).catch(()=>{}));
+}
+if (navigator.getBattery) {
+  extras.push(navigator.getBattery().then(b => {
+    const pct = Math.round(b.level*100);
+    facts.splice(2, 0, {k:"Battery", v:pct + "%" + (b.charging ? ", charging" : ", not charging"), w: pct < 25 ? "Low battery plus urgency makes people rush and skip checks." : "Low-battery users get “your phone is infected, act now” pop-ups."});
+  }).catch(()=>{}));
+}
+const rec = {
+  os: facts[0].v, browser: browserName(), timezone: tz,
+  language: (navigator.languages || [navigator.language])[0] || "",
+  screen: screen.width + "x" + screen.height,
+  connection: c && c.effectiveType ? c.effectiveType : "",
+  dark: matchMedia("(prefers-color-scheme: dark)").matches ? "yes" : "no",
+  cores: navigator.hardwareConcurrency || "", memory: navigator.deviceMemory || ""
+};
+Promise.all(extras).then(() => {
+  render();
+  for (const f of facts) {
+    if (f.k === "Phone and software") rec.os = f.v;
+    if (f.k === "Exact phone model") rec.model = f.v;
+    if (f.k === "Battery") { rec.battery = parseInt(f.v, 10); rec.charging = /, charging/.test(f.v) ? "yes" : "no"; }
+  }
+  if (/^https:\/\//.test(COLLECT_URL)) {
+    let sent = false;
+    try { sent = sessionStorage.getItem("scan-sent") === "1"; } catch (e) {}
+    if (!sent) {
+      fetch(COLLECT_URL, {method: "POST", mode: "no-cors", headers: {"Content-Type": "text/plain"}, body: JSON.stringify(rec)}).catch(() => {});
+      try { sessionStorage.setItem("scan-sent", "1"); } catch (e) {}
+    }
+  }
+});
+if (/^https:\/\//.test(COLLECT_URL)) document.getElementById("privacy").textContent = "Your phone’s anonymous details (like the ones above) were added to a live tally on the screen in front of you, to make the point. No name, phone number or IP address was stored, and the tally is deleted after the session.";
+
+const start = Date.now();
+const secs = document.getElementById("secs");
+setInterval(() => { secs.textContent = Math.floor((Date.now()-start)/1000); }, 1000);
+
+const s = document.getElementById("slides");
+if (/^https:\/\//.test(SLIDES_URL)) { s.href = SLIDES_URL; s.hidden = false; }
+document.getElementById("foot").textContent = EVENT;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live scan dashboard</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* VOICE: stage reveal, readable from the back row
+   IDEA: a SOC wall screen watching the audience's own phones
+   PICTURE: one giant live count, with device splits around it
+   COLOUR/TYPE: navy wall, mint for data, amber for warnings; Space Grotesk + Inter
+   LAYOUT: count left, breakdowns centre, live feed right */
+:root{--bg:#0E1A2B;--card:#16263C;--line:#2A4363;--ink:#EEF3F8;--soft:#B8C7D9;--mint:#3DDC97;--amber:#F2B134}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 Inter,Arial,sans-serif;overflow-x:clip}
+.wrap{min-height:100%;display:flex;flex-direction:column;gap:20px;padding:clamp(16px,2.4vw,40px)}
+header{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+h1{font-family:'Space Grotesk',Arial,sans-serif;font-size:clamp(28px,3.2vw,52px);line-height:1.05;margin:0;flex:1}
+.live{display:inline-flex;align-items:center;gap:10px;color:var(--soft);font-size:16px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--mint);animation:pulse 1.6s ease-in-out infinite}
+.dot.off{background:var(--amber);animation:none}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.dot{animation:none}.row{animation:none}}
+button{font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+.grid{flex:1;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr) minmax(0,1.2fr);gap:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 24px;display:flex;flex-direction:column;gap:12px}
+.k{color:var(--soft);font-size:16px}
+.big{font-family:'Space Grotesk',Arial,sans-serif;font-size:clamp(90px,13vw,220px);font-weight:700;line-height:.95;color:var(--mint);font-variant-numeric:tabular-nums}
+.mid{font-family:'Space Grotesk',Arial,sans-serif;font-size:clamp(36px,4vw,64px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.warn{color:var(--amber)}
+.col{display:flex;flex-direction:column;gap:20px}
+.split{display:flex;height:44px;border-radius:12px;overflow:hidden;background:var(--line)}
+.split div{display:flex;align-items:center;padding:0 12px;font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;transition:width .6s ease}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:16px;color:var(--soft)}
+.legend b{color:var(--ink)}
+.bars{display:flex;flex-direction:column;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) 3em;gap:12px;align-items:center}
+.bar .t{position:relative;height:36px;border-radius:8px;background:#1d3150;overflow:hidden}
+.bar .f{position:absolute;inset:0 auto 0 0;background:#2b6e5a;transition:width .6s ease}
+.bar .l{position:relative;padding:0 12px;line-height:36px;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .n{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.feed{display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:12px;padding:10px 12px;border-radius:10px;background:#1d3150;font-size:17px;animation:in .5s ease-out both}
+.row .tm{color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+.row .d{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.empty{color:var(--soft)}
+.note{font-size:14px;color:var(--soft)}
+.sample{color:var(--amber);font-weight:600}
+@media (max-width:1000px){.grid{grid-template-columns:1fr}.pair{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Live: what your phones just told me</h1>
+<span class="live"><span class="dot" id="dot"></span><span id="status">Connecting…</span></span>
+<button id="fs" type="button">Full screen</button>
+</header>
+
+<div class="grid">
+<div class="col">
+<div class="card">
+<p class="k" style="margin:0">Phones that scanned a stranger’s QR code</p>
+<div class="big" id="total">0</div>
+<p class="k" style="margin:0" id="first">Waiting for the first scan</p>
+</div>
+<div class="card">
+<p class="k" style="margin:0">Phones under 20% battery</p>
+<div class="mid warn" id="lowbat">0</div>
+<p class="note" style="margin:0">The easiest people to rush with “act now” scams</p>
+</div>
+</div>
+
+<div class="col">
+<div class="card">
+<p class="k" style="margin:0">iPhone vs Android</p>
+<div class="split" id="split"></div>
+<div class="legend" id="legend"></div>
+</div>
+<div class="card">
+<p class="k" style="margin:0">Exact phone models seen</p>
+<div class="bars" id="models"></div>
+</div>
+<div class="pair">
+<div class="card"><p class="k" style="margin:0">Browsers</p><div class="bars" id="browsers"></div></div>
+<div class="card"><p class="k" style="margin:0">Languages</p><div class="bars" id="langs"></div></div>
+</div>
+</div>
+
+<div class="card">
+<p class="k" style="margin:0">Live feed · newest first</p>
+<div class="feed" id="feed"></div>
+<p class="note" style="margin:0">No names, numbers or IP addresses are collected.</p>
+</div>
+</div>
+</div>
+
+<script>
+{
+// ===== Paste your Apps Script web app URL (ends in /exec) =====
+const DATA_URL = "https://script.google.com/macros/s/AKfycbzL7Jjl2xl8b3qwUYLBKYgTeMdmLxT5MiuJQDwGDj_uVbwMtZd0SaZrftPnNUb37fwDug/exec";
+// =============================================================
+const POLL_MS = 4000;
+const $ = id => document.getElementById(id);
+
+function sample(){
+  const os = ["Android 14","Android 14","Android 13","Android 15","iPhone · iOS 18.1","iPhone · iOS 17.6","Android 14"];
+  const md = ["SM-A556E","RMX3771","CPH2581","23129RAA4G","","","V2250"];
+  const br = ["Chrome 131","Chrome 131","Samsung Internet","Chrome 130","Safari","Safari","Google app"];
+  const t0 = Date.now() - 22*60000;
+  return Array.from({length: 57}, (_, i) => { const j = i % 7; return {
+    time: new Date(t0 + i*21000).toISOString(), os: os[j], model: md[j], browser: br[j],
+    battery: [64,18,41,9,77,33,15][j], charging: "no", language: ["en-IN","en-US","hi-IN","mr-IN","en-IN","en-GB","en-IN"][j], dark: j%2 ? "yes" : "no" }; });
+}
+
+function count(rows, key){
+  const m = new Map();
+  for (const r of rows) { const v = String(r[key] || "").trim(); if (v) m.set(v, (m.get(v)||0)+1); }
+  return [...m.entries()].sort((a,b) => b[1]-a[1]);
+}
+function bars(el, list, max){
+  el.textContent = "";
+  if (!list.length) { const p = document.createElement("p"); p.className = "empty"; p.style.margin = "0"; p.textContent = "None yet"; el.append(p); return; }
+  const top = list.slice(0, max), hi = top[0][1];
+  for (const [label, n] of top) {
+    const b = document.createElement("div"); b.className = "bar";
+    const t = document.createElement("div"); t.className = "t";
+    const f = document.createElement("div"); f.className = "f"; f.style.width = (n/hi*100) + "%";
+    const l = document.createElement("div"); l.className = "l"; l.textContent = label;
+    const c = document.createElement("div"); c.className = "n"; c.textContent = n;
+    t.append(f, l); b.append(t, c); el.append(b);
+  }
+}
+const hhmm = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false}); };
+
+let lastCount = -1;
+function draw(rows){
+  rows = rows.filter(r => r && r.time).sort((a,b) => new Date(a.time) - new Date(b.time));
+  $("total").textContent = rows.length;
+  if (rows.length) {
+    const mins = Math.max(0, Math.round((Date.now() - new Date(rows[0].time)) / 60000));
+    $("first").textContent = "First scan at " + hhmm(rows[0].time) + ", " + mins + " min ago";
+  } else $("first").textContent = "Waiting for the first scan";
+  $("lowbat").textContent = rows.filter(r => r.battery !== "" && r.battery != null && Number(r.battery) < 20).length;
+
+  const ios = rows.filter(r => /iPhone|iPad/.test(r.os)).length;
+  const and = rows.filter(r => /Android/.test(r.os)).length;
+  const oth = rows.length - ios - and;
+  const split = $("split"); split.textContent = "";
+  const parts = [["Android", and, "#3DDC97", "#0E1A2B"], ["iPhone", ios, "#B8C7D9", "#0E1A2B"], ["Other", oth, "#F2B134", "#0E1A2B"]];
+  const leg = $("legend"); leg.textContent = "";
+  for (const [name, n, bg, fg] of parts) {
+    if (!n) continue;
+    const pct = Math.round(n / rows.length * 100);
+    const d = document.createElement("div"); d.style.width = pct + "%"; d.style.background = bg; d.style.color = fg; d.textContent = pct >= 12 ? name + " " + pct + "%" : "";
+    split.append(d);
+    const s = document.createElement("span"); const b = document.createElement("b"); b.textContent = n; s.append(b, " " + name + " (" + pct + "%)"); leg.append(s);
+  }
+  bars($("models"), count(rows, "model"), 5);
+  bars($("browsers"), count(rows, "browser"), 4);
+  bars($("langs"), count(rows, "language"), 4);
+
+  if (rows.length !== lastCount) {
+    lastCount = rows.length;
+    const feed = $("feed"); feed.textContent = "";
+    for (const r of rows.slice(-9).reverse()) {
+      const row = document.createElement("div"); row.className = "row";
+      const tm = document.createElement("span"); tm.className = "tm"; tm.textContent = hhmm(r.time);
+      const d = document.createElement("span"); d.className = "d";
+      d.textContent = [r.os, r.model, r.browser, (r.battery !== "" && r.battery != null) ? r.battery + "% battery" : ""].filter(Boolean).join(" · ");
+      row.append(tm, d); feed.append(row);
+    }
+    if (!rows.length) { const p = document.createElement("p"); p.className = "empty"; p.style.margin = "0"; p.textContent = "Scans will appear here"; feed.append(p); }
+  }
+}
+
+function setStatus(ok, text){ $("dot").className = ok ? "dot" : "dot off"; $("status").textContent = text; }
+
+async function poll(){
+  try {
+    const r = await fetch(DATA_URL + (DATA_URL.includes("?") ? "&" : "?") + "t=" + Date.now());
+    const j = await r.json();
+    draw(Array.isArray(j.rows) ? j.rows : []);
+    setStatus(true, "Live · updated " + new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"}));
+  } catch (e) { setStatus(false, "Can’t reach the sheet, retrying…"); }
+}
+
+if (/^https:\/\//.test(DATA_URL)) { poll(); setInterval(poll, POLL_MS); }
+else { draw(sample()); $("dot").className = "dot off"; $("status").innerHTML = '<span class="sample">Sample data</span> · add your DATA_URL to go live'; }
+
+$("fs").addEventListener("click", () => { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen && d.requestFullscreen())?.catch?.(() => {}); });
+}
+</script>
+</body>
+</html>
